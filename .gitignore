@@ -1,0 +1,58 @@
+# Runtime logs and emulator state
+core/debug.log
+*.log
+core/.emulator_state.json*
+core/.emulator_port*
+core/demo_live.py
+core/emulator.py
+core/*DEMO*
+core/*EMULATOR*
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+venv/
+.venv/
+env/
+
+# PyInstaller build artifacts
+core/build/
+core/*.spec
+build/
+dist/
+releases/
+*.spec
+
+# Security, keys and certificates
+*.pem
+*.key
+*.pk8
+*.x509.*
+*.cer
+*.crt
+
+# IDE and editors
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS, archives & media
+.DS_Store
+Thumbs.db
+desktop.ini
+*.mp4
+*.mkv
+*.avi
+*.jpg
+*.jpeg
+*.png
+*.tmp
+*.bak
+*.zip
+*.tar*
+
+# AI agent instructions and skills (local development only)
+.agents/
+AGENTS.md
