@@ -1,0 +1,173 @@
+name: Build Single File Releases
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+      - 'B*'
+      - 'b*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build ${{ matrix.os-name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            os-name: Windows
+            binary-name: GeelyUnlock.exe
+            py-ver: '3.11'
+            py-arch: 'x64'
+          - os: windows-latest
+            os-name: Windows 7 (x86)
+            binary-name: GeelyUnlock-Win7.exe
+            py-ver: '3.8'
+            py-arch: 'x86'
+          - os: macos-latest
+            os-name: macOS
+            binary-name: GeelyUnlock-macOS
+            py-ver: '3.11'
+            py-arch: 'x64'
+          - os: ubuntu-latest
+            os-name: Linux
+            binary-name: GeelyUnlock-Linux
+            py-ver: '3.11'
+            py-arch: 'x64'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.py-ver }}
+          architecture: ${{ matrix.py-arch }}
+
+      - name: Install PyInstaller
+        run: |
+          if [ "${{ matrix.py-ver }}" = "3.8" ]; then
+            pip install "pyinstaller==5.13.2"
+          else
+            pip install pyinstaller
+          fi
+        shell: bash
+
+      # Download Win7-compatible Platform-Tools r31.0.3 for Windows 7 build
+      - name: Prepare Windows 7 compatible ADB (r31.0.3)
+        if: matrix.os-name == 'Windows 7 (x86)'
+        run: |
+          Invoke-WebRequest -Uri "https://dl.google.com/android/repository/platform-tools_r31.0.3-windows.zip" -OutFile "pt_win7.zip"
+          Expand-Archive -Path "pt_win7.zip" -DestinationPath "pt_win7" -Force
+          Copy-Item "pt_win7/platform-tools/adb.exe" "core/bin/adb.exe" -Force
+          Copy-Item "pt_win7/platform-tools/AdbWinApi.dll" "core/bin/AdbWinApi.dll" -Force
+          Copy-Item "pt_win7/platform-tools/AdbWinUsbApi.dll" "core/bin/AdbWinUsbApi.dll" -Force
+
+      # Build Windows 10/11: 1 single exe
+      - name: Build Windows single binary
+        if: matrix.os-name == 'Windows'
+        run: |
+          pyinstaller --clean --onefile --name "GeelyUnlock" `
+            --distpath "dist_single" `
+            --add-data "core/bin/adb.exe;bin" `
+            --add-data "core/bin/AdbWinApi.dll;bin" `
+            --add-data "core/bin/AdbWinUsbApi.dll;bin" `
+            --add-data "core/unlock-hu.sh;." `
+            --add-data "core/Geely-ADB-Toggle-1.1.0.apk;." `
+            core/main.py
+
+      # Build Windows 7 (x86, Python 3.8 + ADB r31.0.3): 1 single exe
+      - name: Build Windows 7 single binary
+        if: matrix.os-name == 'Windows 7 (x86)'
+        run: |
+          pyinstaller --clean --onefile --name "GeelyUnlock-Win7" `
+            --distpath "dist_single" `
+            --add-data "core/bin/adb.exe;bin" `
+            --add-data "core/bin/AdbWinApi.dll;bin" `
+            --add-data "core/bin/AdbWinUsbApi.dll;bin" `
+            --add-data "core/unlock-hu.sh;." `
+            --add-data "core/Geely-ADB-Toggle-1.1.0.apk;." `
+            core/main.py
+
+      # Build macOS: 1 single binary
+      - name: Build macOS single binary
+        if: runner.os == 'macOS'
+        run: |
+          chmod +x core/bin/adb-darwin core/unlock-hu.sh
+          pyinstaller --clean --onefile --name "GeelyUnlock-macOS" \
+            --distpath "dist_single" \
+            --add-data "core/bin/adb-darwin:bin" \
+            --add-data "core/unlock-hu.sh:." \
+            --add-data "core/Geely-ADB-Toggle-1.1.0.apk:." \
+            core/main.py
+          chmod +x dist_single/GeelyUnlock-macOS
+
+      # Build Linux: 1 single binary
+      - name: Build Linux single binary
+        if: runner.os == 'Linux'
+        run: |
+          chmod +x core/bin/adb-linux core/unlock-hu.sh
+          pyinstaller --clean --onefile --name "GeelyUnlock-Linux" \
+            --distpath "dist_single" \
+            --add-data "core/bin/adb-linux:bin" \
+            --add-data "core/unlock-hu.sh:." \
+            --add-data "core/Geely-ADB-Toggle-1.1.0.apk:." \
+            core/main.py
+          chmod +x dist_single/GeelyUnlock-Linux
+
+      - name: Upload single binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.binary-name }}
+          path: dist_single/${{ matrix.binary-name }}
+
+  release:
+    name: Publish Single Executable Files to GitHub Release
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all single binaries
+        uses: actions/download-artifact@v4
+        with:
+          path: release_files/
+
+      - name: Prepare release files
+        run: |
+          mkdir dist
+          find release_files/ -type f \( -name "GeelyUnlock.exe" -o -name "GeelyUnlock-Win7.exe" -o -name "GeelyUnlock-macOS" -o -name "GeelyUnlock-Linux" \) -exec cp {} dist/ \;
+          ls -la dist/
+
+      - name: Publish or Update Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          tag_name: ${{ github.ref_name == 'main' && 'v3.1-beta' || github.ref_name }}
+          name: Geely ADB Unlock Master (v3.1-beta)
+          draft: false
+          prerelease: true
+          body: |
+            ### 🧪 Geely ADB Unlock Master (v3.1-beta) — Beta Release
+            > ⚠️ **Beta version:** the previous stable release is preserved separately. This beta includes extended foolproofing and automatic USB/ADB self-healing on Windows.
+
+            #### 📦 Download a ready single-file build for your system:
+            * **Windows 10/11:** `GeelyUnlock.exe`
+            * **Windows 7 (32/64-bit):** `GeelyUnlock-Win7.exe`
+            * **macOS:** `GeelyUnlock-macOS`
+            * **Linux:** `GeelyUnlock-Linux`
+
+            ---
+
+            #### 🔧 What's new in `v3.1-beta`:
+            * **Automatic recovery of a disabled `ADB gadget` on Windows (`pnputil`):** the program finds a disabled or browser-locked (WebUSB) ADB port in Device Manager and reconnects it programmatically (at 45th second after reboot and after `adb root`).
+            * **Full foolproofing:**
+              * Directly from **`[3] Diagnostics`**, if `Parrot` is still enabled or the toggle app is missing, the program automatically starts unlocking (`[2]`).
+              * Before opening browser tools it automatically checks and, if needed, removes `Parrot` protection to avoid signature errors.
+              * After a reboot drop/timeout it does not require going back to jumper `[1]`, but immediately offers to continue with `[2]`.
+              * Added a hint for **T 1.0.0 (262972)**: if the GeelyTune site says "no root" for the Lower Panel / GMB — install only `GeelyTune` itself first, then deliver the rest from inside GeelyTune on the head unit screen.
