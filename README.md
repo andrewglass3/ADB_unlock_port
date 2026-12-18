@@ -1,4 +1,8 @@
+# This code is a fork from https://github.com/leonkil318/ADB_Unlock - all credits to the original author, I simply converted Russian to English using Qwen4 LLM. The conversion may not be perfect but I hope it is logical and readable.
+
+
 # Geely ADB Unlock Master (Universal Edition)
+
 
 A cross-platform utility for enabling ADB debugging, disabling factory restrictions on installing third-party apps (Parrot certificates, AutoInstallVerifier), and preparing the head unit for installing GeelyTune tweaks on Geely vehicles (including Geely EX5 EM-i, Galaxy E5, Flyme Auto, Ecarx).
 
