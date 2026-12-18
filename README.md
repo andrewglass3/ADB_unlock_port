@@ -1,4 +1,4 @@
-# This code is a fork from https://github.com/leonkil318/ADB_Unlock - all credits to the original author, I simply converted Russian to English using Qwen4 LLM. The conversion may not be perfect but I hope it is logical and readable.
+## This code is a fork from https://github.com/leonkil318/ADB_Unlock - all credits to the original author, I simply converted Russian to English using Qwen4 LLM. The conversion may not be perfect but I hope it is logical and readable.
 
 
 # Geely ADB Unlock Master (Universal Edition)
